@@ -29,7 +29,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://blog.rnm.gv.uy/images/zhihu-openapi-practical-cover.webp">
 <meta property="article:published_time" content="2026-07-27T02:30:00.000Z">
-<meta property="article:modified_time" content="2026-09-19T14:20:42.821Z">
+<meta property="article:modified_time" content="2026-12-24T15:13:02.347Z">
 <meta property="article:author" content="雪 ❄️">
 <meta property="article:tag" content="AI应用">
 <meta property="article:tag" content="API">
@@ -1137,12 +1137,12 @@
   (function() {
     var COUNTER_URL = 'https://counter.rnm.gv.uy';
 
-    // 发送访问记录（beacon — 不阻塞页面卸载）
+    // POST /hit：使用 Worker 回传的计数，避免等待读取 KV 的传播。
     function sendHit() {
-      try {
-        var img = new Image();
-        img.src = COUNTER_URL + '/hit?' + Date.now();  // Image beacon 绕过 CORS
-      } catch(e) {}
+      fetch(COUNTER_URL + '/hit', {method:'POST', keepalive:true, credentials:'omit'})
+        .then(function(r){if (!r.ok) throw Error('hit');return r.json();})
+        .then(function(data){if(typeof data.today !== 'number') throw Error('count');showCount(data.today);})
+        .catch(fetchToday);
     }
 
     // 获取今日计数并显示在页脚
@@ -1169,18 +1169,15 @@
       var span = document.createElement('span');
       span.id = 'today-visitor-count';
       span.style.cssText = 'margin-left:14px;color:#4fc3f7;font-size:0.85em;';
-      span.innerHTML = '☀ 今日访问 ' + count + ' 人';
+      span.innerHTML = '☀ 今日访问 ' + count + ' 次';
       footer.appendChild(span);
     }
 
     sendHit();
-    // 延迟 800ms 再请求计数，给 Worker 写入时间
-    setTimeout(fetchToday, 800);
 
     // PJAX 页面切换时重新计数
     document.addEventListener('pjax:complete', function() {
       sendHit();
-      setTimeout(fetchToday, 800);
     });
   })();
 
